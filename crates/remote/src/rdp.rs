@@ -28,6 +28,7 @@ use tokio::sync::mpsc;
 use crate::desktop::{ALT, Button, CONTROL, DELETE, DesktopEvent, DesktopInput, Frame};
 use crate::log::ConnLog;
 use crate::ssh::{self, Context};
+use crate::pointer::PointerShape;
 use crate::vnc::{DesktopHandle, FRAME_EVERY, syncable};
 
 /// The size used when the window's is not known yet.
@@ -148,8 +149,11 @@ fn connector_config(grant: &Grant, width: u16, height: u16) -> Result<ironrdp_co
         license_cache: None,
         timezone_info: Default::default(),
         compression_type: Some(ironrdp_pdu::rdp::client_info::CompressionType::K64),
+        // The server's pointer comes as a picture for the local cursor
+        // (DesktopEvent::Pointer), not drawn into the screen: drawn there it
+        // follows the mouse a round trip and a frame late.
         enable_server_pointer: true,
-        pointer_software_rendering: true,
+        pointer_software_rendering: false,
         multitransport_flags: None,
     })
 }
@@ -468,6 +472,7 @@ async fn run(
     // Asked to close: the server may just drop the connection then.
     let mut closing = false;
 
+    let mut last_pointer = None;
     let reason = 'outer: loop {
         let outputs: Vec<ActiveStageOutput> = tokio::select! {
             frame = reader.read_pdu() => {
@@ -674,6 +679,14 @@ async fn run(
                     }
                 }
                 ActiveStageOutput::Terminate(reason) => break 'outer format!("sesi diakhiri server: {reason}"),
+                ActiveStageOutput::PointerDefault => send_pointer(events, &mut last_pointer, PointerShape::Arrow),
+                ActiveStageOutput::PointerHidden => send_pointer(events, &mut last_pointer, PointerShape::Hidden),
+                ActiveStageOutput::PointerBitmap(p) => {
+                    // RGBA; the soft shadow under a pointer is not its shape.
+                    let w = p.width as usize;
+                    let shape = crate::pointer::classify(w, p.height as usize, |x, y| p.bitmap_data.get((y * w + x) * 4 + 3).is_some_and(|a| *a >= 128));
+                    send_pointer(events, &mut last_pointer, shape)
+                }
                 _ => {}
             }
         }
@@ -716,6 +729,14 @@ fn operations(inp: DesktopInput) -> Vec<Operation> {
             key(CONTROL.scancode, false),
         ],
         DesktopInput::ClipboardText(_) | DesktopInput::Resize { .. } | DesktopInput::Close | DesktopInput::SendFiles(_) | DesktopInput::DownloadFiles(_) => Vec::new(),
+    }
+}
+
+/// Tells the UI the pointer's shape when it changes.
+fn send_pointer(events: &fmpsc::UnboundedSender<DesktopEvent>, last: &mut Option<PointerShape>, shape: PointerShape) {
+    if *last != Some(shape) {
+        *last = Some(shape);
+        let _ = events.unbounded_send(DesktopEvent::Pointer(shape));
     }
 }
 

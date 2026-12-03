@@ -9,6 +9,7 @@ pub mod exec;
 pub mod forward;
 pub mod keys;
 pub mod log;
+pub mod pointer;
 pub mod rdp;
 pub mod sftp;
 pub mod shell;

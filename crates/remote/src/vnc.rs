@@ -26,8 +26,8 @@ impl DesktopHandle {
     }
 }
 
-/// How often the screen is sent to the UI (at most).
-pub(crate) const FRAME_EVERY: Duration = Duration::from_millis(33);
+/// How often a changed screen goes to the UI, at most (60 a second).
+pub(crate) const FRAME_EVERY: Duration = Duration::from_millis(16);
 
 /// A BGRA framebuffer that knows whether it changed since it was last sent.
 pub(crate) struct Framebuffer {
@@ -142,6 +142,9 @@ async fn run(
         .add_encoding(VncEncoding::Raw)
         .add_encoding(VncEncoding::DesktopSizePseudo)
         .add_encoding(VncEncoding::LastRectPseudo)
+        // The server's pointer as a picture for the local cursor, not drawn
+        // into the screen (noVNC asks for it too).
+        .add_encoding(VncEncoding::CursorPseudo)
         .allow_shared(true)
         .set_pixel_format(PixelFormat::bgra())
         .build()
@@ -157,6 +160,7 @@ async fn run(
     let mut buttons: u8 = 0;
     let mut pos = (0u16, 0u16);
     let mut tick = tokio::time::interval(FRAME_EVERY);
+    let mut last_pointer = None;
     vnc.input(X11Event::FullRefresh).await.ok();
     let reason = loop {
         tokio::select! {
@@ -205,6 +209,15 @@ async fn run(
                             }
                             VncEvent::Bell => {
                                 let _ = events.unbounded_send(DesktopEvent::Bell);
+                            }
+                            // BGRA with the mask in alpha; the rectangle's corner is the hotspot.
+                            VncEvent::SetCursor(r, data) => {
+                                let w = r.width as usize;
+                                let shape = crate::pointer::classify(w, r.height as usize, |x, y| data.get((y * w + x) * 4 + 3).is_some_and(|a| *a >= 128));
+                                if last_pointer != Some(shape) {
+                                    last_pointer = Some(shape);
+                                    let _ = events.unbounded_send(DesktopEvent::Pointer(shape));
+                                }
                             }
                             VncEvent::Error(e) => bail!("koneksi VNC terputus: {e}"),
                             _ => {}

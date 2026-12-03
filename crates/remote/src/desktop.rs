@@ -35,6 +35,9 @@ pub enum DesktopEvent {
     /// RDP: a download finished (how many files) or failed.
     Downloaded(Result<usize, String>),
     Bell,
+    /// The remote pointer's shape changed (it is this machine's cursor, so
+    /// it moves with the mouse at once).
+    Pointer(crate::pointer::PointerShape),
     Closed { reason: String, failed: bool },
 }
 

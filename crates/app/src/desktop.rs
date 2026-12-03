@@ -13,6 +13,7 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use or_remote::desktop::{self as rd, Button as RButton, DesktopEvent, DesktopInput};
+use or_remote::pointer::PointerShape;
 use or_remote::vnc::DesktopHandle;
 use or_remote::LogLine;
 use or_vault::grant::SessionKind;
@@ -98,6 +99,8 @@ pub struct DesktopView {
     progress: String,
     /// "Ukuran lain": width and height being typed, and an error.
     size_dialog: Option<(Entity<InputState>, Entity<InputState>, Option<String>)>,
+    /// The remote pointer's shape, shown as this machine's cursor.
+    pointer: PointerShape,
     /// Touch screens: a finger as the mouse (trackpad or direct), where it
     /// last put the remote pointer, and its long-press timer.
     tp: TouchPointer,
@@ -160,6 +163,7 @@ impl DesktopView {
             remote_files: 0,
             progress: String::new(),
             size_dialog: None,
+            pointer: PointerShape::Arrow,
             tp: TouchPointer::new(mode),
             touch_at: (0, 0),
             zoom: Zoom::default(),
@@ -290,6 +294,7 @@ impl DesktopView {
                     }
                 }
                 DesktopEvent::Bell => {}
+                DesktopEvent::Pointer(shape) => self.pointer = shape,
                 DesktopEvent::RemoteFiles(n) => self.remote_files = n,
                 DesktopEvent::Transfer(t) => self.progress = t,
                 DesktopEvent::Downloaded(res) => match res {
@@ -1141,6 +1146,8 @@ impl Render for DesktopView {
                     .flex_1()
                     .min_h_0()
                     .relative()
+                    // The remote pointer is this machine's cursor: it moves with the mouse.
+                    .cursor(cursor_style(self.pointer))
                     .overflow_hidden()
                     .bg(ds::c(tw::Z950))
                     .key_context(CONTEXT)
@@ -1294,6 +1301,24 @@ impl Render for DesktopView {
             )
             .children(key_bar)
             .children(size_dialog)
+    }
+}
+
+/// The standard cursor for the remote pointer's shape. The toolkit can
+/// neither hide the cursor nor take a picture, so a hidden pointer stays
+/// an arrow and moving (four arrows) is the closed hand.
+fn cursor_style(p: PointerShape) -> CursorStyle {
+    match p {
+        PointerShape::Arrow | PointerShape::Hidden => CursorStyle::Arrow,
+        PointerShape::IBeam => CursorStyle::IBeam,
+        PointerShape::Hand => CursorStyle::PointingHand,
+        PointerShape::ResizeLeftRight => CursorStyle::ResizeLeftRight,
+        PointerShape::ResizeUpDown => CursorStyle::ResizeUpDown,
+        PointerShape::ResizeNwse => CursorStyle::ResizeUpLeftDownRight,
+        PointerShape::ResizeNesw => CursorStyle::ResizeUpRightDownLeft,
+        PointerShape::Move => CursorStyle::ClosedHand,
+        PointerShape::Crosshair => CursorStyle::Crosshair,
+        PointerShape::NotAllowed => CursorStyle::OperationNotAllowed,
     }
 }
 
