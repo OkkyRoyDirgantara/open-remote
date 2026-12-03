@@ -1,0 +1,42 @@
+[package]
+name = "openremote"
+description = "Klien SSH, SFTP, RDP dan VNC yang sepenuhnya offline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "openremote"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = "=0.11.0"
+# Syntax highlighting for the languages MyRemote's editor knows.
+gpui-component = { version = "=0.11.0", features = ["tree-sitter-languages"] }
+# Our own shell highlighting (CodeMirror-like), registered over the bundled one.
+tree-sitter = "0.26"
+tree-sitter-bash = "0.23"
+or-vault.workspace = true
+or-remote.workspace = true
+or-ai.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+regex = "1"
+uuid.workspace = true
+chrono.workspace = true
+log.workspace = true
+dirs.workspace = true
+base64.workspace = true
+futures = "0.3"
+tokio.workspace = true
+alacritty_terminal = "0.26"
+env_logger = "0.11"
+image = { version = "0.25", default-features = false, features = ["png"] }
+smallvec = "1"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+
+# Touch screens on X11: GPUI's X11 backend takes no touch events.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", features = ["xinput"] }
+raw-window-handle = "0.6"

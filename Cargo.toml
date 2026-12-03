@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/vault", "crates/remote", "crates/ai", "crates/app"]
+# Its own workspace (older IronRDP crates): the RDP file-transfer test server.
+exclude = ["scripts/rdp-file-server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.99"
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+tokio = { version = "1", features = ["full"] }
+russh = "0.65"
+russh-sftp = "4"
+ssh-key = { version = "0.6", features = ["ed25519", "rsa", "encryption", "std"] }
+argon2 = "0.5"
+aes-gcm = "0.10"
+rand = "0.8"
+base64 = "0.22"
+log = "0.4"
+dirs = "6"
+or-vault = { path = "crates/vault" }
+or-remote = { path = "crates/remote" }
+or-ai = { path = "crates/ai" }
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
