@@ -435,10 +435,10 @@ fn apply_protocols(d: &mut Data, id: Id, host_name: &str, protos: &[ProtocolInpu
     }
     // Protocols taken off the host take their own logins along.
     for b in &prev {
-        if !protos.iter().any(|p| p.protocol == b.protocol) {
-            if let Some(c) = b.credential_id.and_then(|c| d.credential(c)).filter(|c| !c.in_keychain).map(|c| c.id) {
-                d.remove_own_credential(Some(c));
-            }
+        if !protos.iter().any(|p| p.protocol == b.protocol)
+            && let Some(c) = b.credential_id.and_then(|c| d.credential(c)).filter(|c| !c.in_keychain).map(|c| c.id)
+        {
+            d.remove_own_credential(Some(c));
         }
     }
     out.sort_by_key(|p| p.protocol);

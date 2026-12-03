@@ -10,6 +10,11 @@ edition = "2024"
 license = "MIT"
 rust-version = "1.99"
 
+# The code keeps closures and long parameter lists where they read best.
+[workspace.lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
 [workspace.dependencies]
 anyhow = "1"
 thiserror = "2"

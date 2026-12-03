@@ -242,8 +242,7 @@ mod tests {
     use crate::ops::*;
 
     fn host(d: &mut Data, name: &str, auth: AuthInput, jump: Option<Id>, group: Option<Id>) -> Id {
-        let mut options = ProtocolOptions::default();
-        options.jump_host_id = jump;
+        let options = ProtocolOptions { jump_host_id: jump, ..Default::default() };
         create_host(d, &HostInput {
             name: name.into(),
             address: "10.0.0.1".into(),

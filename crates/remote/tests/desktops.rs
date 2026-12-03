@@ -34,9 +34,7 @@ fn addr(var: &str) -> Option<(String, u16)> {
 }
 
 fn host(d: &mut Data, name: &str, address: &str, protocol: Protocol, port: u16, user: &str, pass: &str, jump: Option<Id>) -> Id {
-    let mut options = ProtocolOptions::default();
-    options.jump_host_id = jump;
-    options.ignore_cert = true;
+    let options = ProtocolOptions { jump_host_id: jump, ignore_cert: true, ..Default::default() };
     create_host(d, &HostInput {
         name: name.into(),
         address: address.into(),
@@ -58,7 +56,7 @@ async fn first_frame(rx: &mut futures::channel::mpsc::UnboundedReceiver<DesktopE
         let ev = tokio::time::timeout_at(deadline, rx.next()).await.expect("a frame in time").expect("events");
         match ev {
             DesktopEvent::Frame(f) => {
-                let lit = f.bgra.chunks_exact(4).filter(|p| p[0] as u32 + p[1] as u32 + p[2] as u32 > 30).count();
+                let lit = f.bgra.as_chunks::<4>().0.iter().filter(|p| p[0] as u32 + p[1] as u32 + p[2] as u32 > 30).count();
                 if lit > (f.width * f.height / 20) as usize {
                     return (f.width, f.height);
                 }

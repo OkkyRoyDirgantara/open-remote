@@ -206,6 +206,39 @@ openremote mcp                          # jembatan stdio ke server MCP aplikasi
 Catatan: gpui-kit dipin ke `=0.11.0` (memakai `gpui-pre 0.3.14`) karena 0.12 memerlukan fitur
 Rust yang belum stabil.
 
+## CI & rilis
+
+GitHub Actions (`.github/workflows/`):
+
+- `ci.yml`, setiap push ke `main`/`master` dan pull request: `cargo clippy -D warnings` (Linux),
+  build dan `cargo test --workspace` di Linux, Windows, dan macOS, serta test transfer file lewat
+  clipboard RDP dengan server uji `scripts/rdp-file-server`. Test lab (SSH/VNC/RDP sungguhan)
+  dilewati karena butuh container.
+- `release.yml`, saat tag `vX.Y.Z` di-push: membangun dan menerbitkan GitHub Release berisi
+  - `openremote-X.Y.Z-linux-x86_64.tar.gz`: biner (dibangun di Ubuntu 22.04, butuh glibc 2.35+),
+    `openremote.desktop`, ikon, README;
+  - `openremote-X.Y.Z-windows-x86_64.zip`: `openremote.exe` (tanpa jendela konsol) dan README;
+  - `openremote-X.Y.Z-macos-universal.zip`: `OpenRemote.app` untuk Apple silicon dan Intel;
+  - `SHA256SUMS`.
+
+  Tag harus sama dengan `version` di `Cargo.toml` (`[workspace.package]`), kalau tidak workflow
+  berhenti. Tag dengan tanda hubung (`v0.2.0-rc.1`) menjadi pre-release. Dijalankan manual
+  (*Run workflow*), workflow hanya membangun paket sebagai artifact tanpa membuat rilis.
+
+Merilis versi baru:
+
+```bash
+# naikkan version di Cargo.toml ([workspace.package]), lalu
+cargo build                             # memperbarui Cargo.lock
+git commit -am "Rilis 0.2.0"
+git tag v0.2.0 && git push origin main v0.2.0
+```
+
+Kebutuhan saat dijalankan: di Linux `libxkbcommon-x11`, `libxcb`, `libdbus` (keychain Secret
+Service) dan driver Vulkan (Mesa). Aplikasi macOS hanya ditandatangani ad hoc (belum notarized):
+setelah diekstrak, buka lewat klik kanan > Open, atau `xattr -dr com.apple.quarantine
+OpenRemote.app`. Di Windows, SmartScreen bisa memperingatkan karena biner tidak ditandatangani.
+
 ## Test
 
 ```bash

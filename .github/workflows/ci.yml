@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # What GPUI and the keychain (Secret Service) link against on Linux.
+  LINUX_DEPS: >-
+    pkg-config libdbus-1-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
+    libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev zlib1g-dev
+
+jobs:
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Linux packages
+        run: |
+          # shellcheck disable=SC2086 # one word per package
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_DEPS
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          # shellcheck disable=SC2086 # one word per package
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_DEPS
+      # aws-lc (russh's crypto) assembles with NASM on Windows.
+      - uses: ilammy/setup-nasm@v1
+        if: runner.os == 'Windows'
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --workspace --all-targets --locked
+      - run: cargo test --workspace --locked
+
+  rdp-files:
+    name: RDP file transfer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux packages
+        run: |
+          # shellcheck disable=SC2086 # one word per package
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_DEPS
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            scripts/rdp-file-server -> ../../target/rdp-file-server
+      # A small RDP server (its own workspace) that takes files through the
+      # RDP clipboard and offers one back.
+      - name: Test RDP server
+        run: cargo build --release --locked --manifest-path scripts/rdp-file-server/Cargo.toml --target-dir target/rdp-file-server
+      - name: Files through the RDP clipboard
+        env:
+          OPENREMOTE_TEST_RDP_FILE_SERVER: ${{ github.workspace }}/target/rdp-file-server/release/rdp-file-server
+        run: cargo test --locked -p or-remote --test desktops rdp_files_with_a_server_that_reads_them

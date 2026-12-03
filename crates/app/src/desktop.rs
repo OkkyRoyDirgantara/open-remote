@@ -711,7 +711,7 @@ impl DesktopView {
     fn pointer_at(&self, p: Point<Pixels>) -> Option<(u16, u16)> {
         if self.touch_on() && self.tp.mode == tp::Mode::Trackpad && self.kind() == SessionKind::Rdp {
             let (fx, fy) = self.tp.cursor;
-            return (self.remote.0 > 0).then(|| ((fx * (self.remote.0 as f32 - 1.)) as u16, (fy * (self.remote.1 as f32 - 1.)) as u16));
+            return (self.remote.0 > 0).then_some(((fx * (self.remote.0 as f32 - 1.)) as u16, (fy * (self.remote.1 as f32 - 1.)) as u16));
         }
         self.remote_point(p)
     }
@@ -1358,6 +1358,14 @@ impl Zoom {
     }
 }
 
+/// Where the remote screen (w x h) goes in its box: centered when it fits,
+/// else moved by `pan` and kept covering the box.
+fn place(bounds: Bounds<Pixels>, w: f32, h: f32, pan: (f32, f32)) -> Point<Pixels> {
+    let (bw, bh) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+    let axis = |b: f32, s: f32, p: f32| if s > b { p.clamp(b - s, 0.) } else { (b - s) / 2. };
+    bounds.origin + point(px(axis(bw, w, pan.0)), px(axis(bh, h, pan.1)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::Zoom;
@@ -1375,12 +1383,4 @@ mod tests {
         assert_eq!((c.x, c.y), (0., -400.));
         assert_eq!(Zoom { z: 0.8, x: -3., y: 2. }.clamped(size(px(800.), px(400.))), Zoom::default());
     }
-}
-
-/// Where the remote screen (w x h) goes in its box: centered when it fits,
-/// else moved by `pan` and kept covering the box.
-fn place(bounds: Bounds<Pixels>, w: f32, h: f32, pan: (f32, f32)) -> Point<Pixels> {
-    let (bw, bh) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-    let axis = |b: f32, s: f32, p: f32| if s > b { p.clamp(b - s, 0.) } else { (b - s) / 2. };
-    bounds.origin + point(px(axis(bw, w, pan.0)), px(axis(bh, h, pan.1)))
 }

@@ -1119,7 +1119,7 @@ pub fn encode_png(f: &rd::Frame) -> Result<(Vec<u8>, u32, u32), String> {
     use image::ImageEncoder;
     let (w, h) = aitools::screenshot_size(f.width, f.height);
     let mut rgb = Vec::with_capacity((f.width * f.height * 3) as usize);
-    for px in f.bgra.chunks_exact(4) {
+    for px in f.bgra.as_chunks::<4>().0 {
         rgb.extend_from_slice(&[px[2], px[1], px[0]]);
     }
     let img = image::RgbImage::from_raw(f.width, f.height, rgb).ok_or("gambar desktop tidak valid")?;

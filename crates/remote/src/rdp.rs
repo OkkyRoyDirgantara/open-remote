@@ -261,7 +261,7 @@ impl CliprdrBackend for ClipBackend {
         if response.is_error() {
             return;
         }
-        let units: Vec<u16> = response.data().chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|u| *u != 0).collect();
+        let units: Vec<u16> = response.data().as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|u| *u != 0).collect();
         let text = String::from_utf16_lossy(&units);
         let _ = self.tx.send(Clip::RemoteText(text));
     }
@@ -622,7 +622,7 @@ async fn run(
                 if dirty {
                     dirty = false;
                     let mut data = image.data().to_vec();
-                    for px in data.chunks_exact_mut(4) {
+                    for px in data.as_chunks_mut::<4>().0 {
                         px[3] = 255;
                     }
                     let frame = Frame { width: image.width() as u32, height: image.height() as u32, bgra: Arc::new(data) };

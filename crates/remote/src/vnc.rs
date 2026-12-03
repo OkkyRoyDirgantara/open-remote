@@ -57,7 +57,7 @@ impl Framebuffer {
                 break;
             }
             self.data[d..d + n].copy_from_slice(&src[s..s + n]);
-            for px in self.data[d..d + n].chunks_exact_mut(4) {
+            for px in self.data[d..d + n].as_chunks_mut::<4>().0 {
                 px[3] = 255;
             }
         }

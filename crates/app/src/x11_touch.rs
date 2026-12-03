@@ -7,10 +7,13 @@
 //! MyRemote's (lib/touchPointer.ts): a tap is a right click, moving together
 //! scrolls, spreading or pinching zooms.
 
+// Only Linux reads the touches; the gestures are tested everywhere.
+#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
+
 use std::time::{Duration, Instant};
 
 use gpui_kit::{
-    App, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PinchEvent, PlatformInput, Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchEvent, TouchId, TouchPhase, Window, point, px,
+    App, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PinchEvent, PlatformInput, Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchEvent, TouchId, TouchPhase, Window, point,
 };
 
 /// A touch as the X server reports it, in window pixels.
@@ -170,6 +173,7 @@ fn dispatch(out: Vec<Out>, window: &mut Window, cx: &mut App) {
 pub fn start(window: &mut Window, cx: &mut App) {
     use futures::StreamExt as _;
     use gpui_kit::AppContext as _;
+    use gpui_kit::px;
     use raw_window_handle::RawWindowHandle;
 
     if std::env::var("OPENREMOTE_X11_TOUCH").is_ok_and(|v| v == "0") {
@@ -246,6 +250,7 @@ fn read_touches(xid: u32, tx: futures::channel::mpsc::UnboundedSender<Raw>) -> a
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui_kit::px;
 
     fn p(x: f32, y: f32) -> Point<Pixels> {
         point(px(x), px(y))

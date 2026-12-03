@@ -34,6 +34,8 @@ pub struct ServerConfig {
     pub trusted: bool,
 }
 
+// One per server, so the size of its variants does not matter.
+#[allow(clippy::large_enum_variant)]
 enum Transport {
     Stdio { stdin: tokio::process::ChildStdin, stdout: BufReader<tokio::process::ChildStdout>, _child: tokio::process::Child },
     Http { url: String, session: Option<String>, token: String },

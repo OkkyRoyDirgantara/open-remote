@@ -879,7 +879,7 @@ impl HostsView {
                 let weak = cx.entity().downgrade();
                 let recent: Vec<Host> = state::read(cx, |d| {
                     let mut v: Vec<Host> = d.hosts.iter().filter(|h| h.tags.iter().any(|t| t == "quick-connect")).cloned().collect();
-                    v.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+                    v.sort_by_key(|h| std::cmp::Reverse(h.updated_at));
                     v.truncate(8);
                     v
                 });

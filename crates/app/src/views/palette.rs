@@ -263,7 +263,7 @@ impl Palette {
             let hosts: Vec<Host> = d.hosts.iter().filter(|h| !h.protocols.is_empty()).cloned().collect();
             let mut recent: Vec<(or_vault::Id, SessionKind)> = Vec::new();
             let mut sessions: Vec<_> = d.sessions.iter().filter(|r| r.purpose == "terminal").collect();
-            sessions.sort_by(|a, b| b.started_at.cmp(&a.started_at));
+            sessions.sort_by_key(|r| std::cmp::Reverse(r.started_at));
             for r in sessions {
                 if let (Some(h), Some(k)) = (r.host_id, kind_of(&r.protocol))
                     && !recent.contains(&(h, k))

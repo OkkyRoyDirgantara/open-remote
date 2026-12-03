@@ -1,0 +1,169 @@
+name: Release
+
+# A tag vX.Y.Z (matching the workspace version) builds every platform and
+# publishes a GitHub release; run by hand, it only builds the packages.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        name: Version of the workspace (and of the tag)
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the workspace version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Linux x86_64
+    needs: version
+    # The oldest runner: the binary needs this glibc (2.35) or newer.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libxcb1-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev zlib1g-dev
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p openremote
+      - name: Package
+        run: |
+          name=openremote-${{ needs.version.outputs.version }}-linux-x86_64
+          mkdir -p "dist/$name"
+          cp target/release/openremote README.md "dist/$name/"
+          cp assets/appicon.png "dist/$name/openremote.png"
+          cat > "dist/$name/openremote.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=OpenRemote
+          Comment=SSH, SFTP, RDP and VNC client, fully offline
+          Exec=openremote
+          Icon=openremote
+          Terminal=false
+          Categories=Network;RemoteAccess;
+          EOF
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows x86_64
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      # aws-lc (russh's crypto) assembles with NASM on Windows.
+      - uses: ilammy/setup-nasm@v1
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p openremote
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "openremote-${{ needs.version.outputs.version }}-windows-x86_64"
+          New-Item -ItemType Directory -Force "dist/$name" | Out-Null
+          Copy-Item target/release/openremote.exe, README.md "dist/$name/"
+          Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: dist/*.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS universal
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p openremote --target aarch64-apple-darwin
+      - run: cargo build --release --locked -p openremote --target x86_64-apple-darwin
+      - name: OpenRemote.app
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          app=dist/OpenRemote.app
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          lipo -create -output "$app/Contents/MacOS/openremote" \
+            target/aarch64-apple-darwin/release/openremote target/x86_64-apple-darwin/release/openremote
+          # The icon, at every size macOS asks for.
+          iconset=$(mktemp -d)/AppIcon.iconset
+          mkdir -p "$iconset"
+          for s in 16 32 128 256 512; do
+            sips -z $s $s assets/appicon.png --out "$iconset/icon_${s}x${s}.png" >/dev/null
+            sips -z $((s * 2)) $((s * 2)) assets/appicon.png --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null
+          done
+          iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
+          cat > "$app/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>OpenRemote</string>
+            <key>CFBundleDisplayName</key><string>OpenRemote</string>
+            <key>CFBundleIdentifier</key><string>dev.openremote.OpenRemote</string>
+            <key>CFBundleExecutable</key><string>openremote</string>
+            <key>CFBundleIconFile</key><string>AppIcon</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$VERSION</string>
+            <key>CFBundleVersion</key><string>$VERSION</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+          # Not notarized: signed ad hoc, so Apple silicon runs it.
+          codesign --force --deep --sign - "$app"
+          ditto -c -k --keepParent "$app" "dist/openremote-$VERSION-macos-universal.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    if: github.ref_type == 'tag'
+    needs: [version, linux, windows, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: OpenRemote ${{ needs.version.outputs.version }}
+          files: dist/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

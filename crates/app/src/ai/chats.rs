@@ -77,7 +77,7 @@ pub fn list(vault: &Vault) -> Vec<Summary> {
             load(vault, id).map(|c| Summary { id: c.id, title: c.title, updated: c.updated })
         })
         .collect();
-    out.sort_by(|a, b| b.updated.cmp(&a.updated));
+    out.sort_by_key(|c| std::cmp::Reverse(c.updated));
     out
 }
 

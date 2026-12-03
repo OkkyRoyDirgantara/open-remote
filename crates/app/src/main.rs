@@ -2,6 +2,9 @@
 //! fully offline. Hosts, logins and keys live in an encrypted vault on this
 //! device; connections leave from this machine.
 
+// A window app: no console window next to it on Windows.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod ai;
 mod app;
 mod desktop;

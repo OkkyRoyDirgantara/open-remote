@@ -53,9 +53,10 @@ impl AiPanel {
         })
         .detach();
         let model = cx.new(|cx| InputState::new(window, cx).placeholder("model"));
-        cx.subscribe(&model, |_, _, ev: &InputEvent, cx| match ev {
-            InputEvent::Change => cx.notify(),
-            _ => {}
+        cx.subscribe(&model, |_, _, ev: &InputEvent, cx| {
+            if let InputEvent::Change = ev {
+                cx.notify()
+            }
         })
         .detach();
         let model_list = cx.new(|cx| ListState::new(ModelList { input: model.clone(), all: Vec::new(), items: Vec::new(), selected: None }, window, cx));
@@ -119,7 +120,7 @@ impl AiPanel {
             let _ = list.update_in(cx, |l, window, cx| {
                 l.delegate_mut().all = models;
                 let q = l.delegate().input.read(cx).value().to_string();
-                let _ = l.delegate_mut().perform_search(&q, window, cx);
+                l.delegate_mut().perform_search(&q, window, cx).detach();
                 cx.notify();
             });
         })

@@ -123,8 +123,7 @@ fn jump_host_and_tunnels() {
     // port 2222 (inside the container).
     let inner = {
         let mut d = data.lock().unwrap();
-        let mut options = ProtocolOptions::default();
-        options.jump_host_id = Some(jump);
+        let options = ProtocolOptions { jump_host_id: Some(jump), ..Default::default() };
         create_host(&mut d, &HostInput {
             name: "inner".into(),
             address: "127.0.0.1".into(),

@@ -927,8 +927,6 @@ struct Frame {
     line_height: Pixels,
 }
 
-#[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
 fn build_frame(
     v: &TerminalView,
     s: &colors::Scheme,
@@ -1151,7 +1149,12 @@ impl Render for TerminalView {
                     if !state::settings(cx).middle_click_paste {
                         return;
                     }
-                    if let Some(t) = cx.read_from_primary().and_then(|c| c.text()).or_else(|| this.term.selection_to_string()) {
+                    // The primary selection is X11's and Wayland's; elsewhere the terminal's own.
+                    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+                    let primary = cx.read_from_primary().and_then(|c| c.text());
+                    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+                    let primary: Option<String> = None;
+                    if let Some(t) = primary.or_else(|| this.term.selection_to_string()) {
                         this.paste_text(&t);
                     }
                 }),
