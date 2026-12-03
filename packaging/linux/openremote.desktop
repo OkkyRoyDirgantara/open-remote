@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OpenRemote
+Comment=SSH, SFTP, RDP and VNC client, fully offline
+Exec=openremote
+Icon=openremote
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=ssh;sftp;rdp;vnc;terminal;remote;
+StartupWMClass=openremote

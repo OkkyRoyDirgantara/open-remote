@@ -55,6 +55,9 @@ fn main() {
             window_min_size: Some(size(px(360.), px(480.))),
             titlebar: Some(TitlebarOptions { title: Some("OpenRemote".into()), ..Default::default() }),
             app_id: Some("openremote".into()),
+            // X11 shows it in the taskbar and Alt+Tab (Wayland finds the icon
+            // through the app id's openremote.desktop; Windows in the .exe).
+            icon: image::load_from_memory_with_format(include_bytes!("../../../assets/appicon-256.png"), image::ImageFormat::Png).ok().map(|i| std::sync::Arc::new(i.to_rgba8())),
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| app::OpenRemote::new(window, cx))).expect("window");

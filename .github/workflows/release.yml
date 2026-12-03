@@ -47,27 +47,15 @@ jobs:
             libxkbcommon-x11-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev zlib1g-dev
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked -p openremote
+      # One AppImage for any distro, and a .deb for Debian and Ubuntu.
       - name: Package
-        run: |
-          name=openremote-${{ needs.version.outputs.version }}-linux-x86_64
-          mkdir -p "dist/$name"
-          cp target/release/openremote README.md "dist/$name/"
-          cp assets/appicon.png "dist/$name/openremote.png"
-          cat > "dist/$name/openremote.desktop" <<'EOF'
-          [Desktop Entry]
-          Type=Application
-          Name=OpenRemote
-          Comment=SSH, SFTP, RDP and VNC client, fully offline
-          Exec=openremote
-          Icon=openremote
-          Terminal=false
-          Categories=Network;RemoteAccess;
-          EOF
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
+        run: packaging/linux/package.sh "${{ needs.version.outputs.version }}"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x86_64
-          path: dist/*.tar.gz
+          path: |
+            dist/*.AppImage
+            dist/*.deb
           if-no-files-found: error
 
   windows:
@@ -81,17 +69,21 @@ jobs:
       - uses: ilammy/setup-nasm@v1
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked -p openremote
-      - name: Package
+      # An installer (Start menu, uninstaller) and the bare program to run as is.
+      - name: Installer and portable .exe
         shell: pwsh
         run: |
           $name = "openremote-${{ needs.version.outputs.version }}-windows-x86_64"
-          New-Item -ItemType Directory -Force "dist/$name" | Out-Null
-          Copy-Item target/release/openremote.exe, README.md "dist/$name/"
-          Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/openremote.exe "dist/$name.exe"
+          choco install innosetup --no-progress -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=${{ needs.version.outputs.version }}" "/DOutputName=$name-setup" packaging\windows\openremote.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x86_64
-          path: dist/*.zip
+          path: dist/*.exe
           if-no-files-found: error
 
   macos:
@@ -106,7 +98,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked -p openremote --target aarch64-apple-darwin
       - run: cargo build --release --locked -p openremote --target x86_64-apple-darwin
-      - name: OpenRemote.app
+      - name: OpenRemote.app in a disk image
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
@@ -142,11 +134,20 @@ jobs:
           EOF
           # Not notarized: signed ad hoc, so Apple silicon runs it.
           codesign --force --deep --sign - "$app"
-          ditto -c -k --keepParent "$app" "dist/openremote-$VERSION-macos-universal.zip"
+          # A disk image to drag the app from into Applications.
+          mkdir dist/dmg
+          mv "$app" dist/dmg/
+          ln -s /Applications dist/dmg/Applications
+          # hdiutil on CI machines fails now and then ("Resource busy"): retry.
+          for i in 1 2 3; do
+            hdiutil create -volname OpenRemote -srcfolder dist/dmg -ov -format UDZO "dist/openremote-$VERSION-macos-universal.dmg" && break
+            [ "$i" = 3 ] && exit 1
+            sleep 10
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: macos-universal
-          path: dist/*.zip
+          path: dist/*.dmg
           if-no-files-found: error
 
   release:

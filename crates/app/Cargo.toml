@@ -39,6 +39,10 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 smallvec = "1"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
+# The Windows icon and version info in the .exe (GPUI's windows take icon 1).
+[build-dependencies]
+winresource = "0.1"
+
 # Touch screens on X11: GPUI's X11 backend takes no touch events.
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["xinput"] }

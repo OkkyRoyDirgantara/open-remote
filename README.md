@@ -215,11 +215,20 @@ GitHub Actions (`.github/workflows/`):
   clipboard RDP dengan server uji `scripts/rdp-file-server`. Test lab (SSH/VNC/RDP sungguhan)
   dilewati karena butuh container.
 - `release.yml`, saat tag `vX.Y.Z` di-push: membangun dan menerbitkan GitHub Release berisi
-  - `openremote-X.Y.Z-linux-x86_64.tar.gz`: biner (dibangun di Ubuntu 22.04, butuh glibc 2.35+),
-    `openremote.desktop`, ikon, README;
-  - `openremote-X.Y.Z-windows-x86_64.zip`: `openremote.exe` (tanpa jendela konsol) dan README;
-  - `openremote-X.Y.Z-macos-universal.zip`: `OpenRemote.app` untuk Apple silicon dan Intel;
+  - `openremote-X.Y.Z-windows-x86_64-setup.exe`: installer (Start menu, ikon desktop opsional,
+    uninstaller; dipasang untuk pengguna ini tanpa admin) dan `openremote-X.Y.Z-windows-x86_64.exe`
+    untuk dijalankan langsung tanpa instalasi;
+  - `openremote-X.Y.Z-macos-universal.dmg`: `OpenRemote.app` untuk Apple silicon dan Intel, seret
+    ke Applications;
+  - `openremote-X.Y.Z-linux-x86_64.AppImage`: satu file yang langsung jalan di distro apa pun
+    (`chmod +x`), dan `openremote_X.Y.Z_amd64.deb` untuk Debian/Ubuntu (`sudo apt install
+    ./openremote_X.Y.Z_amd64.deb`). Dibangun di Ubuntu 22.04: butuh glibc 2.35+;
   - `SHA256SUMS`.
+
+  Ikon aplikasi: di Windows tertanam di `.exe` (`crates/app/build.rs`, `assets/appicon.ico`), di
+  macOS di bundle, di Linux lewat `openremote.desktop` dan ikon jendela X11. Paket Linux dibuat
+  oleh `packaging/linux/package.sh`, installer Windows oleh `packaging/windows/openremote.iss`
+  (Inno Setup).
 
   Tag harus sama dengan `version` di `Cargo.toml` (`[workspace.package]`), kalau tidak workflow
   berhenti. Tag dengan tanda hubung (`v0.2.0-rc.1`) menjadi pre-release. Dijalankan manual
